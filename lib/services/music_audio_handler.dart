@@ -495,6 +495,27 @@ class MusicAudioHandler extends BaseAudioHandler
     await _play(origin, internal: false);
   }
 
+  /// 媒体键的 click 事件可能与通知栏按钮状态不同步。
+  /// 使用播放器实时状态决定切换方向，不依赖可能滞后的 playbackState.playing。
+  @override
+  Future<void> click([MediaButton button = MediaButton.media]) async {
+    switch (button) {
+      case MediaButton.media:
+        if (audioPlayer.playing) {
+          await pause();
+        } else {
+          await play();
+        }
+        break;
+      case MediaButton.next:
+        await skipToNext();
+        break;
+      case MediaButton.previous:
+        await skipToPrevious();
+        break;
+    }
+  }
+
   /// controller 内部统一起播入口。
   ///
   /// 用户意图（解锁断连挂起等）已在 controller 的公开入口处理，
@@ -657,7 +678,18 @@ class MusicAudioHandler extends BaseAudioHandler
     return PlaybackState(
       controls: [
         MediaControl.skipToPrevious,
-        if (audioPlayer.playing) MediaControl.pause else MediaControl.play,
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          MediaControl(
+            androidIcon: audioPlayer.playing
+                ? 'drawable/audio_service_pause'
+                : 'drawable/audio_service_play_arrow',
+            label: audioPlayer.playing ? 'Pause' : 'Play',
+            action: MediaAction.playPause,
+          )
+        else if (audioPlayer.playing)
+          MediaControl.pause
+        else
+          MediaControl.play,
         MediaControl.skipToNext,
         if (favoriteControl != null) favoriteControl,
       ],
