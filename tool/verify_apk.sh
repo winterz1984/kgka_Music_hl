@@ -30,7 +30,7 @@ done
 apksigner verify --print-certs "$apk"
 info=$(aapt dump badging "$apk" | grep -E '^(package:|native-code:)')
 printf '%s\n' "$info"
-expected=${ORG_GRADLE_PROJECT_customPackageName:-com.hoilai.mm.music}
+expected=${ORG_GRADLE_PROJECT_customPackageName:-com.zd.zdmusic}
 if [[ "$info" != "package: name='$expected' "* ]]; then
   echo "APK 包名与预期 $expected 不一致" >&2
   exit 1
