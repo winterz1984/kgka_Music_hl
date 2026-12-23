@@ -532,6 +532,10 @@ void main() {
     expect(engine.playing, isFalse);
     await transport.play();
     expect(engine.playing, isTrue);
+    // 系统 PLAY 现在必须经 PlayerController 的统一起播路径，
+    // 播放器事件也应同步回控制器，而不是只改变底层引擎。
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.isPlaying, isTrue);
     calls.interrupt(true);
     await Future<void>.delayed(Duration.zero);
     expect(engine.playing, isFalse);
