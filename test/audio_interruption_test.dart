@@ -180,6 +180,13 @@ class _Player extends Fake implements AudioPlayer {
   @override
   Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
   @override
+  PlaybackEvent get playbackEvent =>
+      PlaybackEvent(processingState: _processingState);
+  @override
+  Duration get bufferedPosition => Duration.zero;
+  @override
+  double get speed => 1;
+  @override
   Future<void> play() async => setPlaying(true);
   @override
   Future<void> pause() async => setPlaying(false);
@@ -485,6 +492,31 @@ void main() {
     player.dispose();
     await session.close();
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('通知栏暂停后必须发布 Play 控件，恢复后发布 Pause 控件', () async {
+    final engine = _Player();
+    final transport = MusicAudioHandler(player: engine);
+    addTearDown(transport.close);
+
+    expect(transport.playbackState.value.playing, isFalse);
+    expect(transport.playbackState.value.controls, contains(MediaControl.play));
+
+    engine.setPlaying(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isTrue);
+    expect(transport.playbackState.value.controls, contains(MediaControl.pause));
+
+    await transport.pause();
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isFalse);
+    expect(transport.playbackState.value.controls, contains(MediaControl.play));
+
+    await transport.play();
+    expect(engine.playing, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isTrue);
+    expect(transport.playbackState.value.controls, contains(MediaControl.pause));
   });
 
   test('被拒绝或起播期间又暂停的系统请求不应确认恢复', () async {
