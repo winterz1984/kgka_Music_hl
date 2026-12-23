@@ -36,6 +36,8 @@ class MusicAudioHandler extends BaseAudioHandler
     _playerStateSubscription = audioPlayer.playerStateStream.listen((_) {
       playbackState.add(_playbackStateForEvent(audioPlayer.playbackEvent));
     });
+    // 首次状态也要发布，确保刚创建会话时通知栏已有正确的 Play 控件。
+    playbackState.add(_playbackStateForEvent(audioPlayer.playbackEvent));
   }
 
   // Interruption and disconnect policy belongs to PlayerController. Letting
