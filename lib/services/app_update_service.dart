@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/app_version.dart';
@@ -9,9 +8,7 @@ class AppUpdateService {
 
   final MusicApi _api;
 
-  static bool get isSupportedPlatform {
-    return !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  }
+  static bool get isSupportedPlatform => false;
 
   Future<AppVersionInfo?> checkForUpdate() async {
     if (!isSupportedPlatform) {
