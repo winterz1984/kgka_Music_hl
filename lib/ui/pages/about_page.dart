@@ -179,6 +179,19 @@ class _AboutPageState extends State<AboutPage> {
                             label: '作者',
                             value: '小埋-XiaoMai，其他Github开发者',
                           ),
+                    const _InfoRow(
+                      label: '二次修改',
+                      value: 'ZD（基于原项目修改，非官方版本）',
+                    ),
+                    const _InfoRow(
+                      label: '修改说明',
+                      value: '修复安卓 17 通知栏不显示问题',
+                    ),
+                    const _InfoRow(
+                      label: '分享对象',
+                      value: '蛋刚、蛋谦（自用分享，非公开分发）',
+                    ),
+
                           _InfoRow(
                             label: '服务地址',
                             value: AppConfig.hasCustomBaseUrl
