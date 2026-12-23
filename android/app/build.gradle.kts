@@ -23,7 +23,7 @@ fun hasReleaseSigning(): Boolean = keystorePropertiesFile.exists() &&
     !keystoreProperties.getProperty("keyPassword").isNullOrBlank()
 
 android {
-    namespace = "com.zd.mm.music"
+    namespace = "com.hoilai.mm.music"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
