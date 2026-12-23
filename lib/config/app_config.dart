@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppConfig {
   const AppConfig._();
 
-  static const appName = 'KA Music';
+  static const appName = 'ZD Music';
   static const appVersion = '5.0.0';
   static const appVersionCode = '500';
 
