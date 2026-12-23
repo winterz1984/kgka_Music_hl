@@ -27,18 +27,24 @@ class MusicAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   MusicAudioHandler({AudioPlayer? player, this.sourceLoadTimeout = defaultSourceLoadTimeout})
     : audioPlayer = player ?? AudioPlayer(handleInterruptions: false) {
-    // 注意：不能使用 .map(...).pipe(playbackState)。pipe 内部是常驻
-    // addStream，期间任何外部 playbackState.add()（如 refreshMediaControls）
-    // 都会抛 "Bad state: You cannot add items while items are being added
-    // from addStream"，导致启动阶段白屏。改用 listen + add 的标准写法。
-    audioPlayer.playbackEventStream.listen(
+    // PlaybackEvent 不包含应用主动设置的 playing 状态。just_audio 的
+    // play()/pause() 会先更新 playerStateStream；若只订阅 playbackEventStream，
+    // Android 通知栏可能保留旧的 Pause 按钮，后续点击仍然重复派发 pause。
+    _playbackEventSubscription = audioPlayer.playbackEventStream.listen(
       (event) => playbackState.add(_playbackStateForEvent(event)),
     );
+    _playerStateSubscription = audioPlayer.playerStateStream.listen((_) {
+      playbackState.add(_playbackStateForEvent(audioPlayer.playbackEvent));
+    });
+    // 首次状态也要发布，确保刚创建会话时通知栏已有正确的 Play 控件。
+    playbackState.add(_playbackStateForEvent(audioPlayer.playbackEvent));
   }
 
   // Interruption and disconnect policy belongs to PlayerController. Letting
   // just_audio resume independently can bypass a user pause or disconnect.
   final AudioPlayer audioPlayer;
+  late final StreamSubscription<PlaybackEvent> _playbackEventSubscription;
+  late final StreamSubscription<PlayerState> _playerStateSubscription;
 
   Future<void> Function()? _onNext;
   Future<void> Function()? _onPrevious;
@@ -627,6 +633,8 @@ class MusicAudioHandler extends BaseAudioHandler
   }
 
   Future<void> close() async {
+    await _playbackEventSubscription.cancel();
+    await _playerStateSubscription.cancel();
     await audioPlayer.dispose();
   }
 

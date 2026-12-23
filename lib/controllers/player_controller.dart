@@ -157,14 +157,10 @@ class PlayerController extends ChangeNotifier {
       onPrevious: () => _navigate(PlayOrigin.systemMedia, back: true),
       onPause: _handleExternalPause,
       onPlay: _handleManualPlay,
-      prepareSystemPlay: () {
-        final step = _order.selected;
-        if (step == null || identical(step.song, _audioHandler.loadedSong)) {
-          return null;
-        }
-        if (_isChangingSource) return Future<void>.value();
-        return _playStep(step, PlayOrigin.systemMedia);
-      },
+      // 每次系统 PLAY 都交回 PlayerController 处理，避免已加载歌曲时
+      // 绕过控制器直接调用 AudioPlayer.play()，造成播放意图与 UI 状态不同步。
+      // 真正起播仍由 MusicAudioHandler.playInternal 执行，断连/焦点闸门保持统一。
+      prepareSystemPlay: _handleSystemMediaPlayRequest,
       onSystemPlayStarted: () => _confirmPlaybackStarted(systemMedia: true),
     );
     // 系统媒体会话（耳机键/车机/锁屏）直达 play()，必须过同一套闸门。
@@ -2461,6 +2457,28 @@ class PlayerController extends ChangeNotifier {
     _autoResumeTimer = null;
     _autoResumeSerial++;
     _playbackIntentSerial++;
+  }
+
+  /// 通知栏/锁屏的显式 PLAY 请求统一交给控制器协调。
+  ///
+  /// 之前只有「系统选中的歌曲尚未加载」才会走控制器；已加载歌曲会由
+  /// MusicAudioHandler 直接调用 AudioPlayer.play()，控制器只能被动监听。
+  /// 这会让刚暂停后的恢复路径与应用内播放路径分叉。现在两种情况都走
+  /// _startPlayback，统一校验意图、焦点、路由和起播确认。
+  Future<void> _handleSystemMediaPlayRequest() async {
+    _cancelAutomaticResume();
+    final selected = _order.selected;
+    if (selected != null &&
+        !identical(selected.song, _audioHandler.loadedSong)) {
+      if (_isChangingSource) return;
+      await _playStep(selected, PlayOrigin.systemMedia);
+      return;
+    }
+    if (currentSong == null) return;
+    await _startPlayback(
+      expectedIntent: _playbackIntentSerial,
+      origin: PlayOrigin.systemMedia,
+    );
   }
 
   /// 通知栏/锁屏/耳机键的暂停（经 handler 转发）：等同用户暂停，

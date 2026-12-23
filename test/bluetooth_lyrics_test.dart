@@ -14,6 +14,13 @@ class _IdlePlayer extends Fake implements AudioPlayer {
   @override
   Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
   @override
+  PlaybackEvent get playbackEvent =>
+      PlaybackEvent(processingState: ProcessingState.ready, updatePosition: position);
+  @override
+  Duration get bufferedPosition => Duration.zero;
+  @override
+  double get speed => 1;
+  @override
   Stream<Duration> get positionStream => const Stream.empty();
   @override
   Stream<Duration?> get durationStream => const Stream.empty();

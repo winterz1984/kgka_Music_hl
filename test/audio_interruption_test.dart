@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -179,6 +180,13 @@ class _Player extends Fake implements AudioPlayer {
 
   @override
   Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
+  @override
+  PlaybackEvent get playbackEvent =>
+      PlaybackEvent(processingState: _processingState);
+  @override
+  Duration get bufferedPosition => Duration.zero;
+  @override
+  double get speed => 1;
   @override
   Future<void> play() async => setPlaying(true);
   @override
@@ -487,6 +495,31 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  test('通知栏暂停后必须发布 Play 控件，恢复后发布 Pause 控件', () async {
+    final engine = _Player();
+    final transport = MusicAudioHandler(player: engine);
+    addTearDown(transport.close);
+
+    expect(transport.playbackState.value.playing, isFalse);
+    expect(transport.playbackState.value.controls, contains(MediaControl.play));
+
+    engine.setPlaying(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isTrue);
+    expect(transport.playbackState.value.controls, contains(MediaControl.pause));
+
+    await transport.pause();
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isFalse);
+    expect(transport.playbackState.value.controls, contains(MediaControl.play));
+
+    await transport.play();
+    expect(engine.playing, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.playbackState.value.playing, isTrue);
+    expect(transport.playbackState.value.controls, contains(MediaControl.pause));
+  });
+
   test('被拒绝或起播期间又暂停的系统请求不应确认恢复', () async {
     final engine = _Player();
     final transport = MusicAudioHandler(player: engine);
@@ -532,6 +565,10 @@ void main() {
     expect(engine.playing, isFalse);
     await transport.play();
     expect(engine.playing, isTrue);
+    // 系统 PLAY 现在必须经 PlayerController 的统一起播路径，
+    // 播放器事件也应同步回控制器，而不是只改变底层引擎。
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.isPlaying, isTrue);
     calls.interrupt(true);
     await Future<void>.delayed(Duration.zero);
     expect(engine.playing, isFalse);

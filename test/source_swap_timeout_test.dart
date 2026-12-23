@@ -10,6 +10,7 @@ import 'package:kgka_music_hl/services/music_audio_handler.dart';
 /// `setUrl` 永不返回（原生 MediaPlayer 停在 Opening），`stop` 可用。
 class _WedgedPlayer extends Fake implements AudioPlayer {
   final playbackEvents = StreamController<PlaybackEvent>.broadcast(sync: true);
+  final playerStates = StreamController<PlayerState>.broadcast(sync: true);
 
   bool _playing = false;
   bool stopped = false;
@@ -21,6 +22,13 @@ class _WedgedPlayer extends Fake implements AudioPlayer {
 
   @override
   Stream<PlaybackEvent> get playbackEventStream => playbackEvents.stream;
+
+  @override
+  Stream<PlayerState> get playerStateStream => playerStates.stream;
+
+  @override
+  PlaybackEvent get playbackEvent =>
+      PlaybackEvent(processingState: ProcessingState.loading);
 
   @override
   bool get playing => _playing;
@@ -47,6 +55,13 @@ class _WedgedPlayer extends Fake implements AudioPlayer {
   Future<void> pause() async {
     pauseCalls++;
     _playing = false;
+    playerStates.add(PlayerState(false, ProcessingState.loading));
+  }
+
+  @override
+  Future<void> dispose() async {
+    await playerStates.close();
+    await playbackEvents.close();
   }
 
   @override
@@ -113,6 +128,7 @@ void main() {
   });
 
   tearDown(() async {
+    await handler.close();
     debugDefaultTargetPlatformOverride = null;
     await Future<void>.delayed(Duration.zero);
   });
