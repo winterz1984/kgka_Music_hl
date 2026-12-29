@@ -496,6 +496,46 @@ class MusicApi {
     };
   }
 
+  /// 场景音乐模块列表（`/scene/lists`）。
+  ///
+  /// 每个模块带若干细分标签；点播时用模块 id 与标签 id 取 [sceneSongs]。
+  Future<List<SceneModule>> sceneModules() async {
+    final raw = await _client.get('/scene/lists');
+    _throwIfFailed(raw, '场景音乐暂时不可用');
+    final data = raw is List ? raw : asList(asMap(raw)['list']);
+    return data
+        .whereType<Map>()
+        .map((item) => SceneModule.fromJson(asMap(item)))
+        .where((module) => module.id.isNotEmpty && module.tags.isNotEmpty)
+        .toList();
+  }
+
+  /// 场景音乐歌曲列表（`/scene/audio/list`）。
+  ///
+  /// 该接口不返回总页数或是否有下一页，调用方用「返回条数少于 [pageSize]」
+  /// 判断末页。
+  Future<List<Song>> sceneSongs({
+    required String moduleId,
+    required String tagId,
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final raw = await _client.get('/scene/audio/list', {
+      'id': moduleId,
+      'module_id': moduleId,
+      'tag': tagId,
+      'page': page,
+      'pagesize': pageSize,
+    });
+    _throwIfFailed(raw, '场景音乐暂时不可用');
+    final list = raw is List ? raw : asList(asMap(raw)['list']);
+    return list
+        .whereType<Map>()
+        .map((item) => Song.fromSearch(asMap(item)))
+        .where((song) => song.hash.isNotEmpty)
+        .toList();
+  }
+
   /// 获取当前登录用户 VIP 信息。
   Future<UserVipInfo> vipDetail() async {
     final json = asMap(await _client.get('/user/vip/detail'));
