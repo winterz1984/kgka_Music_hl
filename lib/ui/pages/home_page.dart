@@ -25,6 +25,7 @@ import '../widgets/now_playing_badge.dart';
 import '../widgets/toast.dart';
 import 'artist_detail_page.dart';
 import 'playlist_detail_page.dart';
+import 'scene_music_page.dart';
 import 'search_page.dart';
 import '../../controllers/theme_controller.dart';
 import '../../controllers/download_controller.dart';
@@ -83,6 +84,8 @@ class _HomePageState extends State<HomePage> {
   var _isLoadingShortVideoFmPreview = false;
   var _hasRequestedShortVideoFmPreview = false;
   List<Song> _shortVideoFmPreviewSongs = const [];
+  List<SceneModule> _sceneModules = const [];
+  var _isLoadingSceneModules = false;
 
   @override
   void initState() {
@@ -103,6 +106,7 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPersonalFmPreview();
       _loadShortVideoFmPreview();
+      unawaited(_loadSceneModules());
     });
     if (AppUpdateService.isSupportedPlatform) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
@@ -340,7 +344,26 @@ class _HomePageState extends State<HomePage> {
         ? _loadPersonalFmPreview(force: true)
         : Future<void>.value();
     final shortVideoFuture = _loadShortVideoFmPreview(force: true);
-    await Future.wait([future, fmFuture, shortVideoFuture]);
+    final sceneFuture = _loadSceneModules();
+    await Future.wait([future, fmFuture, shortVideoFuture, sceneFuture]);
+  }
+
+  /// 首页「场景音乐」海报区的模块数据。
+  ///
+  /// 属于附加发现内容：接口失败时保持隐藏，不影响推荐加载与错误态；不写入
+  /// 推荐缓存，每次进入首页或下拉刷新时重新拉取。
+  Future<void> _loadSceneModules() async {
+    if (_isLoadingSceneModules) return;
+    _isLoadingSceneModules = true;
+    try {
+      final modules = await widget.api.sceneModules();
+      if (!mounted) return;
+      setState(() => _sceneModules = modules);
+    } catch (_) {
+      // 静默忽略：拿不到场景模块就不显示该区块
+    } finally {
+      _isLoadingSceneModules = false;
+    }
   }
 
   Future<void> _checkForUpdates() async {
@@ -522,6 +545,31 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _openSceneMusic() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SceneMusicPage(
+          api: widget.api,
+          auth: widget.auth,
+          player: widget.player,
+        ),
+      ),
+    );
+  }
+
+  void _openSceneModule(SceneModule module) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SceneMusicPage(
+          api: widget.api,
+          auth: widget.auth,
+          player: widget.player,
+          initialModuleId: module.id,
+        ),
+      ),
+    );
+  }
+
   void _openArtist(Song song) {
     final artist = song.artists.firstWhere(
       (a) => a.name.isNotEmpty,
@@ -693,6 +741,16 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ),
+                      if (_sceneModules.isNotEmpty)
+                        SliverToBoxAdapter(
+                          child: _HomeFrame(
+                            child: _SceneRail(
+                              modules: _sceneModules,
+                              onTap: _openSceneModule,
+                              onOpenAll: _openSceneMusic,
+                            ),
+                          ),
+                        ),
                       SliverToBoxAdapter(
                         child: _HomeFrame(
                           child: _RecommendContentView(
@@ -2565,6 +2623,95 @@ class _PlaylistCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 场景音乐海报区：封面海报 + 场景名 + 说明，点击进入对应场景电台。
+class _SceneRail extends StatelessWidget {
+  const _SceneRail({
+    required this.modules,
+    required this.onTap,
+    required this.onOpenAll,
+  });
+
+  final List<SceneModule> modules;
+  final ValueChanged<SceneModule> onTap;
+  final VoidCallback onOpenAll;
+
+  @override
+  Widget build(BuildContext context) {
+    if (modules.isEmpty) return const SizedBox.shrink();
+    return AppHorizontalRail<SceneModule>(
+      title: '场景音乐',
+      items: modules,
+      height: 188,
+      itemWidth: 136,
+      topPadding: 0,
+      padding: EdgeInsets.zero,
+      headerPadding: EdgeInsets.zero,
+      action: TextButton(
+        onPressed: onOpenAll,
+        child: const Text('查看全部'),
+      ),
+      itemBuilder: (context, module) =>
+          _SceneCard(module: module, onTap: () => onTap(module)),
+    );
+  }
+}
+
+class _SceneCard extends StatelessWidget {
+  const _SceneCard({required this.module, required this.onTap});
+
+  final SceneModule module;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final moduleTitle = module.title?.trim() ?? '';
+    final title = moduleTitle.isNotEmpty ? moduleTitle : module.label;
+    final subtitle = module.label.trim().isNotEmpty && module.label != title
+        ? module.label
+        : module.tags.map((tag) => tag.name).take(3).join(' · ');
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 136.0;
+        return InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Artwork(
+                url: module.pic,
+                size: size,
+                borderRadius: AppRadius.md,
+                icon: Icons.wb_twilight_rounded,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
