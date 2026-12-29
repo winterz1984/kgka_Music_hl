@@ -1312,6 +1312,27 @@ class MusicApi {
     };
   }
 
+
+  // Discovery endpoints may return an error object with HTTP 200.
+  void _throwIfFailed(Object? response, String message) {
+    final data = unwrapData(response);
+    for (final value in {response, data}) {
+      if (value is! Map) continue;
+      final status = asInt(value['status']);
+      final code = asInt(value['code']);
+      final error = asInt(
+        value['error_code'] ?? value['errorCode'] ?? value['errcode'],
+      );
+      if (status == 0 ||
+          (status ?? 0) >= 400 ||
+          (code ?? 0) >= 300 ||
+          (error ?? 0) != 0 ||
+          value['success'] == false) {
+        throw ApiException(message);
+      }
+    }
+  }
+
   bool _isSuccess(Map<String, dynamic> json) {
     return asInt(json['status']) == 1;
   }
