@@ -94,6 +94,12 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // Repair the existing audio_service MediaSession listener after service recreation.
+        // This does not create a second media notification.
+        if (!flutterEngine.plugins.has(AudioServiceRecoveryPlugin::class.java)) {
+            flutterEngine.plugins.add(AudioServiceRecoveryPlugin())
+        }
+
         // 摘要计算和磁盘读取都在后台队列执行。只向 Dart 返回 32 字节的结果。
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(
@@ -1135,5 +1141,10 @@ class MainActivity : AudioServiceActivity() {
             lyricsStateReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AudioServiceListenerGuard.ensureListenerBound("activity_resumed")
     }
 }
