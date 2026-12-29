@@ -902,8 +902,6 @@ class _SceneSongRow extends StatelessWidget {
           context,
           song,
           api: api,
-          auth: auth,
-          player: player,
         ),
       ),
       if (downloads != null)
@@ -925,7 +923,7 @@ class _SceneSongRow extends StatelessWidget {
     final artwork = SongArtwork(song: song, size: 50, borderRadius: 9);
     return ExcludeSemantics(
       child: ListenableSelector<({bool active, bool playing})>(
-        listenable: player.playbackTrackNotifier,
+        listenable: player,
         selector: () {
           final active =
               player.currentSong?.matchesPlaybackTrack(song) ?? false;
