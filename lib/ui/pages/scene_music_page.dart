@@ -24,7 +24,7 @@ import '../widgets/toast.dart';
 import 'artist_detail_page.dart';
 import 'song_detail_page.dart';
 
-/// 场景音乐页：场景模块 + 细分标签 + 歌曲电台列表。
+/// 场景音乐页：场景模块 + 细分标签 + 歌曲电台列表（适配 Fork 播放器接口）。
 ///
 /// 顶部是模块选择条（`/scene/lists` 的 `music_tag.module_id`），其下是该模块的
 /// 子标签；切换模块会自动选中它的第一个标签。歌曲来自 `/scene/audio/list`，
