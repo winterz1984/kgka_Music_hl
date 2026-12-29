@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/music_models.dart';
@@ -34,6 +35,50 @@ class MusicAudioHandler extends BaseAudioHandler
     audioPlayer.playbackEventStream.listen(
       (event) => playbackState.add(_playbackStateForEvent(event)),
     );
+    _attachAndroidMediaSessionGuard();
+  }
+
+
+  static const MethodChannel _androidMediaSessionChannel = MethodChannel(
+    'kgka_music_hl/media_session',
+  );
+
+  static bool get _isAndroidMediaSessionPlatform =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool _checkingAndroidMediaSession = false;
+
+  void _attachAndroidMediaSessionGuard() {
+    if (!_isAndroidMediaSessionPlatform) return;
+    try {
+      _androidMediaSessionChannel.setMethodCallHandler((call) async {
+        if (call.method == 'onServiceRecovered') {
+          // AudioService may clear its published metadata and queue when its
+          // native service is recreated. Republish the current snapshot only.
+          final item = mediaItem.value;
+          if (item != null) mediaItem.add(item);
+          final items = queue.value;
+          if (items.isNotEmpty) queue.add(items);
+          playbackState.add(_playbackStateForEvent(audioPlayer.playbackEvent));
+        }
+        return null;
+      });
+      unawaited(_ensureAndroidMediaSessionBound());
+    } catch (_) {
+      // ServicesBinding may be absent in pure Dart unit tests.
+    }
+  }
+
+  Future<void> _ensureAndroidMediaSessionBound() async {
+    if (!_isAndroidMediaSessionPlatform || _checkingAndroidMediaSession) return;
+    _checkingAndroidMediaSession = true;
+    try {
+      await _androidMediaSessionChannel.invokeMethod<bool>('ensureListenerBound');
+    } catch (_) {
+      // A missing native host must not affect ordinary playback.
+    } finally {
+      _checkingAndroidMediaSession = false;
+    }
   }
 
   // Interruption and disconnect policy belongs to PlayerController. Letting
