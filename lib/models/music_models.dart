@@ -3018,3 +3018,74 @@ class LatestListenResult {
     );
   }
 }
+
+/// 场景音乐里的一个细分标签（`/scene/lists` 的 `music_tag.module_extra`）。
+class SceneTag {
+  const SceneTag({required this.tagId, required this.name, this.pic});
+
+  final String tagId;
+  final String name;
+  final String? pic;
+
+  factory SceneTag.fromJson(Map<String, dynamic> json) {
+    return SceneTag(
+      tagId: asString(json['tag_id']) ?? '',
+      name: asString(json['tag_name']) ?? '',
+      pic: normalizeImageUrl(_firstUrl(json['pic']), size: 300),
+    );
+  }
+}
+
+/// 场景音乐模块（如「催眠/纯音/雨声」「DJ/流行/嗨歌」）。
+class SceneModule {
+  const SceneModule({
+    required this.id,
+    required this.label,
+    this.title,
+    this.intro,
+    this.icon,
+    this.pic,
+    this.backgroundColor,
+    this.tags = const [],
+  });
+
+  /// 接口的 `music_tag.module_id`，`/scene/audio/list` 的 `id`/`module_id`。
+  final String id;
+
+  /// 展示用名称（`label`，缺省时回退 `title`）。
+  final String label;
+  final String? title;
+  final String? intro;
+  final String? icon;
+  final String? pic;
+
+  /// 模块主色（接口给的十六进制字符串，可能缺失或非法）。
+  final String? backgroundColor;
+
+  final List<SceneTag> tags;
+
+  factory SceneModule.fromJson(Map<String, dynamic> json) {
+    final musicTag = asMap(json['music_tag']);
+    final moduleId =
+        asString(musicTag['module_id']) ?? asString(json['scene_id']) ?? '';
+    return SceneModule(
+      id: moduleId,
+      label:
+          asString(json['label']) ??
+          asString(json['title']) ??
+          asString(json['scene_name']) ??
+          '场景',
+      title: asString(json['title']),
+      intro: asString(json['intro']),
+      icon: _firstUrl(json['icon']),
+      pic: _firstUrl(json['pic']) ?? _firstUrl(json['bg_pic']),
+      backgroundColor: asString(json['color']),
+      tags: asList(musicTag['module_extra'])
+          .whereType<Map>()
+          .map((item) => SceneTag.fromJson(asMap(item)))
+          .where((tag) => tag.tagId.isNotEmpty && tag.name.isNotEmpty)
+          .toList(),
+    );
+  }
+}
+

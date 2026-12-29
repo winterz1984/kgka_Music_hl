@@ -495,6 +495,44 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  test('Android 通知栏中间按钮使用稳定的 playPause 动作', () async {
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = previousPlatform;
+    });
+
+    final engine = _Player();
+    final transport = MusicAudioHandler(player: engine);
+    addTearDown(transport.close);
+
+    expect(
+      transport.playbackState.value.controls[1].action,
+      MediaAction.playPause,
+    );
+    expect(transport.playbackState.value.controls[1].label, 'Play');
+
+    engine.setPlaying(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      transport.playbackState.value.controls[1].action,
+      MediaAction.playPause,
+    );
+    expect(transport.playbackState.value.controls[1].label, 'Pause');
+  });
+
+  test('媒体键 click 根据播放器实时状态切换播放和暂停', () async {
+    final engine = _Player();
+    final transport = MusicAudioHandler(player: engine);
+    addTearDown(transport.close);
+
+    await transport.click(MediaButton.media);
+    expect(engine.playing, isTrue);
+
+    await transport.click(MediaButton.media);
+    expect(engine.playing, isFalse);
+  });
+
   test('通知栏暂停后必须发布 Play 控件，恢复后发布 Pause 控件', () async {
     final engine = _Player();
     final transport = MusicAudioHandler(player: engine);
